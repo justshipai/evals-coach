@@ -1509,7 +1509,7 @@ function stepGraders(body){
     const llm = crits.filter(c=>((S.graders[c.id]||{}).type||"llm")==="llm");
     wrap.appendChild(el("div",{class:"btnrow"},[
       el("button",{class:"btn", onclick:()=>{
-        S.judges = llm.map(c=>({id:c.id, name:"Judge: " + c.text.split(/[,.]/)[0].split(" ").slice(0,7).join(" "), prompt:localJudge(c)}));
+        syncJudges();
         S.calibration = S.calibration || CALIBRATION_TEMPLATE;
         S.gradersDrafted = true; save(); render();
       }},[S.judges.length?"Rebuild the judge prompts":"Build judge prompts for the " + llm.length + " judged criteria"]),
@@ -1527,7 +1527,7 @@ function stepGraders(body){
     row.appendChild(el("span",{class:"badge " + (c.kind==="must not"?"mustnot":c.kind), text:c.kind}));
     const sel = el("select");
     GTYPES.forEach(([v,l,h])=> sel.appendChild(el("option",{value:v,text:l, title:h, selected: cur.type===v||undefined})));
-    sel.addEventListener("change", ()=>{ cur.type=sel.value; save(); render(); });
+    sel.addEventListener("change", ()=>{ cur.type=sel.value; syncJudges(); save(); render(); });
     const typeHint = (GTYPES.find(t=>t[0]===cur.type)||[])[2] || "";
     const meta = el("div",{class:"crit-meta"},[sel, el("span",{class:"hint", text:typeHint})]);
     const ev = el("div",{class:"evidence"});
@@ -1592,6 +1592,22 @@ function localJudge(c){
   ].join("\n");
 }
 
+function judgeName(c){
+  return "Judge: " + c.text.split(/[,.]/)[0].split(" ").slice(0,7).join(" ");
+}
+
+// S.judges must always match the criteria currently graded by an LLM. Grader types
+// are the source of truth (the user edits them directly); this reconciles the judge
+// list to them, keeping any prompt already drafted or edited for a criterion and
+// generating a template for an LLM criterion that has none. Call it anywhere the two
+// can diverge: on a grader-type change, after drafting, and before step 7 reads them.
+function syncJudges(){
+  S.judges = allCriteria()
+    .filter(c => ((S.graders[c.id]||{}).type || "llm") === "llm")
+    .map(c => S.judges.find(j => j.id === c.id)
+              || { id:c.id, name:judgeName(c), prompt:localJudge(c) });
+}
+
 function draftGraders(host){
   withBusy(host, "Choosing graders and writing judge prompts…", async ()=>{
     const crits = allCriteria();
@@ -1616,6 +1632,7 @@ Reply with only JSON:
  "calibration":"..."}`);
     (r.graders||[]).forEach(g=>{ if(g && g.id) S.graders[g.id] = {type: ["code","trace","llm","human"].includes(g.type)?g.type:"llm", evidence:String(g.evidence||"")}; });
     S.judges = (r.judges||[]).map(j=>({id:j.id, name:String(j.name||"Judge"), prompt:String(j.prompt||"")}));
+    syncJudges(); // drop judges for non-llm criteria, add templates for any llm criterion the draft skipped
     S.calibration = String(r.calibration||"");
     S.gradersDrafted = true;
   });
@@ -1719,6 +1736,7 @@ Reply with only JSON: {"overall":"...","floors":"...","blockers":"...","regressi
 /* ---- step 7: output ---- */
 let outTab = "plan";
 function stepOut(body){
+  syncJudges(); // reconcile with grader types in case step 5 was changed or skipped
   $("#p-lede").textContent = "Version 1 of your eval, drafted from your description. Run it on real outputs, look at what's wrong, then come back and refine. That's how evals actually get good.";
   $("#btn-next").hidden = true;
   const wrap = el("div",{});
