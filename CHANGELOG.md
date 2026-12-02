@@ -10,6 +10,22 @@ changes below, update the plugin and then ask Evals Coach for a new page.
 /plugin update evals-coach@justshipai
 ```
 
+## 0.2.1 (2026-12-02)
+
+### Fixed
+
+- **Step 7 no longer reports "no LLM judges" when your graders are LLM judges.**
+  The judge-prompt list was built once and did not follow later changes to grader
+  types, so setting graders to LLM judge after the first draft left step 7 hiding
+  the prompts, the calibration guide and the judge-prompts download. Grader type is
+  now the single source of truth, and the judge list is kept in step with it.
+
+### Changed
+
+- Licence is now the [Functional Source License 1.1 (MIT Future License)](LICENSE),
+  replacing MIT. Use it freely, including in your own commercial work; you may not
+  ship a competing product from the code, and each release becomes MIT after two years.
+
 ## 0.2.0 (2026-09-04)
 
 The wizard gained a way to build an eval up from real outputs, rather than only
